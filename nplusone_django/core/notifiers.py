@@ -1,23 +1,16 @@
-# -*- coding: utf-8 -*-
-
 import logging
 
-from nplusone.core import exceptions
+from nplusone_django.core import exceptions
 
 
-class Notifier(object):
-
+class Notifier:
     CONFIG_KEY = None
     ENABLED_DEFAULT = False
 
     @classmethod
     def is_enabled(cls, config):
-        return (
-            config.get(cls.CONFIG_KEY) or
-            (
-                cls.CONFIG_KEY not in config and
-                cls.ENABLED_DEFAULT
-            )
+        return config.get(cls.CONFIG_KEY) or (
+            cls.CONFIG_KEY not in config and cls.ENABLED_DEFAULT
         )
 
     def __init__(self, config):
@@ -28,25 +21,23 @@ class Notifier(object):
 
 
 class LogNotifier(Notifier):
-
-    CONFIG_KEY = 'NPLUSONE_LOG'
+    CONFIG_KEY = "NPLUSONE_LOG"
     ENABLED_DEFAULT = True
 
     def __init__(self, config):
-        self.logger = config.get('NPLUSONE_LOGGER', logging.getLogger('nplusone'))
-        self.level = config.get('NPLUSONE_LOG_LEVEL', logging.DEBUG)
+        self.logger = config.get("NPLUSONE_LOGGER", logging.getLogger("nplusone"))
+        self.level = config.get("NPLUSONE_LOG_LEVEL", logging.DEBUG)
 
     def notify(self, message):
         self.logger.log(self.level, message.message)
 
 
 class ErrorNotifier(Notifier):
-
-    CONFIG_KEY = 'NPLUSONE_RAISE'
+    CONFIG_KEY = "NPLUSONE_RAISE"
     ENABLED_DEFAULT = False
 
     def __init__(self, config):
-        self.error = config.get('NPLUSONE_ERROR', exceptions.NPlusOneError)
+        self.error = config.get("NPLUSONE_ERROR", exceptions.NPlusOneError)
 
     def notify(self, message):
         raise self.error(message.message)
@@ -54,6 +45,7 @@ class ErrorNotifier(Notifier):
 
 def init(config):
     return [
-        notifier(config) for notifier in (LogNotifier, ErrorNotifier)
+        notifier(config)
+        for notifier in (LogNotifier, ErrorNotifier)
         if notifier.is_enabled(config)
     ]

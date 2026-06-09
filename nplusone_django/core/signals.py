@@ -1,10 +1,7 @@
-# -*- coding: utf-8 -*-
-
-import functools
 import contextlib
+import functools
 
 import blinker
-
 
 load = blinker.Signal()
 ignore_load = blinker.Signal()
@@ -30,6 +27,7 @@ def signalify(signal, func, parser=None, **context):
             parser=parser,
         )
         return ret
+
     return wrapped
 
 
@@ -38,6 +36,7 @@ def designalify(signal, func):
     def wrapped(*args, **kwargs):
         with ignore(signal):
             return func(*args, **kwargs)
+
     return wrapped
 
 

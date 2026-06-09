@@ -1,0 +1,87 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nplusone-django"
+version = "0.1.0"
+description = "Detect N+1 query patterns in Django ORM code via test-suite or per-request profiling."
+readme = "README.rst"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "Shipwell" },
+    { name = "Morgan Kilgore", email = "morgan@shipwell.com" },
+]
+keywords = ["django", "orm", "nplusone", "profiling", "testing"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Django",
+    "Framework :: Django :: 4.2",
+    "Framework :: Django :: 5.0",
+    "Framework :: Django :: 5.1",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "blinker>=1.3",
+    "Django>=4.2,<5.2",
+]
+
+[dependency-groups]
+# PEP 735 dependency groups. uv installs the `dev` group automatically on
+# `uv sync` (unless `--no-dev` is passed), so contributors get ruff + coverage
+# without remembering an `--extra dev` flag.
+dev = [
+    "ruff>=0.6",
+    "coverage>=7",
+]
+
+[project.urls]
+Repository = "https://github.com/shipwell/nplusone-django"
+"Upstream (abandoned)" = "https://github.com/jmcarp/nplusone"
+
+[tool.hatch.build.targets.wheel]
+packages = ["nplusone_django"]
+
+[tool.uv]
+# Allow editable installs by default when running inside the project.
+package = true
+
+[tool.ruff]
+line-length = 90
+target-version = "py310"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # isort
+    "W",   # pycodestyle warnings
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade (Py3 idioms)
+]
+ignore = [
+    "E501",  # line too long (handled by formatter)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests intentionally access attributes / expressions for their lazy-load side
+# effects — that's the whole point of the test. E402 allows imports after
+# module-level setup calls if any.
+"tests/**/*.py" = ["E402", "B018"]
+# Bundled patch module uses unconventional patterns dictated by Django internals
+"nplusone_django/django_patch.py" = ["B007", "B023"]
+
+[tool.coverage.run]
+source = ["nplusone_django"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true

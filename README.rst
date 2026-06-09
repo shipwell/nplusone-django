@@ -1,189 +1,116 @@
-========
-nplusone
-========
+==============
+nplusone-django
+==============
 
-.. image:: https://img.shields.io/pypi/v/nplusone.svg
-    :target: http://badge.fury.io/py/nplusone
-    :alt: Latest version
+Detect N+1 query patterns in Django ORM code via test-suite runs (primary) or
+per-request profiling on a local development server (secondary).
 
-.. image:: https://img.shields.io/travis/jmcarp/nplusone/master.svg
-    :target: https://travis-ci.org/jmcarp/nplusone
-    :alt: Travis-CI
+This project is a hard fork of `jmcarp/nplusone <https://github.com/jmcarp/nplusone>`_,
+which has been unmaintained since 2018. It is **not** a drop-in replacement for
+the upstream package and does **not** attempt to track upstream changes or
+preserve the upstream API surface outside of the Django code paths.
 
-.. image:: https://img.shields.io/codecov/c/github/jmcarp/nplusone/master.svg
-    :target: https://codecov.io/github/jmcarp/nplusone
-    :alt: Code coverage
+**Scope of the fork**
+=====================
 
-nplusone is a library for detecting the n+1 queries problem in Python ORMs, including SQLAlchemy, Peewee, and the Django ORM.
+What this fork keeps from upstream:
 
-The Problem
-===========
+- The ORM monkey-patch + ``blinker`` signal architecture that drives detection.
+- The ``LazyListener`` heuristic for spotting lazy loads on already-fetched rows.
+- The ``EagerListener`` machinery for detecting unused eager loads (kept but
+  disabled in v1).
+- The Django middleware (``NPlusOneMiddleware``) for per-request detection on
+  a local development server.
 
-Many object-relational mapping (ORM) libraries default to lazy loading for relationships. This pattern can be efficient when related rows are rarely accessed, but quickly becomes inefficient as relationships are accessed more frequently. In these cases, loading related rows eagerly using a ``JOIN`` can be vastly more performant. Unfortunately, understanding when to use lazy versus eager loading can be challenging: you might not notice the problem until your app has slowed to a crawl.
+What this fork explicitly drops:
 
-``nplusone`` is an ORM profiling tool to help diagnose and improve poor performance caused by inappropriate lazy loading. ``nplusone`` monitors applications using Django or SQLAlchemy and sends notifications when potentially expensive lazy loads are emitted. It can identify the offending relationship attribute and specific lines of code behind the problem, and recommend fixes for better performance.
+- **SQLAlchemy** support (``nplusone.ext.sqlalchemy``).
+- **Flask-SQLAlchemy** support (``nplusone.ext.flask_sqlalchemy``).
+- **Peewee** support (``nplusone.ext.peewee``).
+- **Generic WSGI** middleware (``nplusone.ext.wsgi``).
+- The Python 2 / ``six`` compatibility layer.
+- Support for Django < 4.2.
 
-``nplusone`` also detects inappropriate eager loading for Flask-SQLAlchemy and the Django ORM, emitting a warning when related data are eagerly loaded but never accessed within the current request.
+What this fork adds (planned):
+
+- A custom Django ``TEST_RUNNER`` that scopes detection per test and emits a
+  structured ``Finding`` report (JSON + Markdown) as a CI artifact.
+- A checked-in ignore list with reason-field auditing.
+- A rewritten stack-frame walker that captures the full user frame with source
+  snippet (replacing upstream's single-frame heuristic).
+
+**No upstream compatibility intent.** This project will not be contributed
+back to ``jmcarp/nplusone``, will not match the upstream version-numbering
+scheme, and may freely break upstream-compatible patterns when a Django-only
+implementation is cleaner.
+
+Status
+======
+
+Bootstrap complete. The fork is renamed to ``nplusone_django``, the package
+builds with ``uv``, lint and format are managed by ``ruff``, the bundled test
+suite uses Django's unittest-based runner, and the non-Django code paths are
+removed. The structured test-suite detection (custom runner + reporter + ignore
+list) is planned but not yet implemented.
 
 Installation
 ============
 
-::
+Once a release is published this section will list the install commands.
+Pre-release, install from a git pin or path dependency.
 
-    pip install -U nplusone
+Compatibility
+=============
 
-nplusone supports Python >= 2.7 or >= 3.3.
+- Python 3.10+
+- Django 4.2 LTS, 5.0, 5.1
 
 Usage
 =====
 
-Note: ``nplusone`` should only be used for development and should not be deployed to production environments.
+**Per-request detection (dev only — never enable in production).** Add the
+middleware to your Django settings:
 
-Django
-******
+.. code-block:: python
 
-Note: ``nplusone`` supports Django >= 1.8.
-
-Add ``nplusone`` to ``INSTALLED_APPS``: ::
-
-    INSTALLED_APPS = (
-        ...
-        'nplusone.ext.django',
-    )
-
-Add ``NPlusOneMiddleware``: ::
-
-    MIDDLEWARE = (
-        'nplusone.ext.django.NPlusOneMiddleware',
-        ...
-    )
-
-Optionally configure logging settings: ::
-
-    NPLUSONE_LOGGER = logging.getLogger('nplusone')
+    INSTALLED_APPS = [
+        # ...
+        "nplusone_django",
+    ]
+    MIDDLEWARE = [
+        # ...
+        "nplusone_django.NPlusOneMiddleware",
+    ]
+    NPLUSONE_LOGGER = logging.getLogger("nplusone")
     NPLUSONE_LOG_LEVEL = logging.WARN
 
-Configure logging handlers: ::
+When a potential N+1 is detected during a request, it is logged via
+``NPLUSONE_LOGGER``. Set ``NPLUSONE_RAISE = True`` to raise
+``NPlusOneError`` instead.
 
-    LOGGING = {
-        'version': 1,
-        'handlers': {
-            'console': {
-                'class': 'logging.StreamHandler',
-            },
-        },
-        'loggers': {
-            'nplusone': {
-                'handlers': ['console'],
-                'level': 'WARN',
-            },
-        },
-    }
+**Test-suite detection (CI).** Planned; not yet available.
 
-When your app loads data lazily, ``nplusone`` will emit a log message: ::
+Whitelisting
+============
 
-    Potential n+1 query detected on `<model>.<field>`
+Suppress specific patterns via ``NPLUSONE_WHITELIST`` in settings:
 
-Consider using `select_related <https://docs.djangoproject.com/en/1.8/ref/models/querysets/#select-related>`_ or `prefetch_related <https://docs.djangoproject.com/en/1.8/ref/models/querysets/#prefetch-related>`_ in this case.
+.. code-block:: python
 
-When your app eagerly loads related data without accessing it, ``nplusone`` will log a warning: ::
-
-    Potential unnecessary eager load detected on `<model>.<field>`
-
-Flask-SQLAlchemy
-****************
-
-Wrap application with ``NPlusOne``: ::
-
-    from flask import Flask
-    from nplusone.ext.flask_sqlalchemy import NPlusOne
-
-    app = Flask(__name__)
-    NPlusOne(app)
-
-Optionally configure logging settings: ::
-
-    app = Flask(__name__)
-    app.config['NPLUSONE_LOGGER'] = logging.getLogger('app.nplusone')
-    app.config['NPLUSONE_LOG_LEVEL'] = logging.ERROR
-    NPlusOne(app)
-
-When your app loads data lazily, ``nplusone`` will emit a log message: ::
-
-    Potential n+1 query detected on `<model>.<field>`
-
-Consider using ``subqueryload`` or ``joinedload`` in this case; see SQLAlchemy's guide to `relationship loading <http://docs.sqlalchemy.org/en/latest/orm/loading_relationships.html>`_ for complete documentation.
-
-When your app eagerly loads related data without accessing it, ``nplusone`` will log a warning: ::
-
-    Potential unnecessary eager load detected on `<model>.<field>`
-
-WSGI
-****
-
-For other frameworks that follow the WSGI specification, wrap your application with `NPlusOneMiddleware`. You must also import the relevant ``nplusone`` extension for your ORM: ::
-
-    import bottle
-    from nplusone.ext.wsgi import NPlusOneMiddleware
-    import nplusone.ext.sqlalchemy
-
-    app = NPlusOneMiddleware(bottle.app())
-
-Generic
-*******
-
-The integrations above are coupled to the request-response cycle. To use ``nplusone`` outside the context of an HTTP request, use the ``Profiler`` context manager: You must also import the relevant ``nplusone`` extension for your ORM: ::
-
-    from nplusone.core import profiler
-    import nplusone.ext.sqlalchemy
-
-    with profiler.Profiler():
-        ...
-
-Customizing notifications
-*************************
-
-By default, ``nplusone`` logs all potentially unnecessary queries using a logger named "nplusone". When the `NPLUSONE_RAISE` configuration option is set, ``nplusone`` will also raise an ``NPlusOneError``. This can be used to force all automated tests involving unnecessary queries to fail. ::
-
-    # Django config
-    NPLUSONE_RAISE = True
-
-    # Flask config
-    app.config['NPLUSONE_RAISE'] = True
-
-The exception type can also be specified, if desired, using the ``NPLUSONE_ERROR`` option.
-
-Ignoring notifications
-**********************
-
-To ignore notifications from ``nplusone`` globally, configure the whitelist using the `NPLUSONE_WHITELIST` option: ::
-
-    # Django config
     NPLUSONE_WHITELIST = [
-        {'label': 'n_plus_one', 'model': 'myapp.MyModel'}
+        {"model": "myapp.Carrier", "field": "user"},
+        {"model": "myapp.*"},  # fnmatch on app_label.ModelName
     ]
-
-    # Flask-SQLAlchemy config
-    app.config['NPLUSONE_WHITELIST'] = [
-        {'label': 'unused_eager_load', 'model': 'MyModel', 'field': 'my_field'}
-    ]
-
-You can whitelist models by exact name or by `fnmatch <https://docs.python.org/3/library/fnmatch.html>`_ patterns: ::
-
-    # Django config
-    NPLUSONE_WHITELIST = [
-        {'model': 'myapp.*'}
-    ]
-
-To suppress notifications locally, use the ``ignore`` context manager: ::
-
-    from nplusone.core import signals
-
-    with signals.ignore(signals.lazy_load):
-        # lazy-load rows
-        # ...
 
 License
 =======
 
-MIT licensed. See the bundled `LICENSE <https://github.com/jmcarp/nplusone/blob/master/LICENSE>`_ file for more details.
+MIT, preserved from upstream. See ``LICENSE``. Upstream copyright is preserved
+in ``AUTHORS.rst``.
+
+Credit
+======
+
+The detection heuristics, ORM monkey-patches, and signal architecture in this
+fork are the work of Joshua Carp (``@jmcarp``) and the upstream contributors.
+See ``AUTHORS.rst``.
