@@ -24,7 +24,7 @@ class TestOneToOne(LazyLoadCallsMixin, ObjectsMixin, TestCase):
         self.assertEqual(len(self.calls), 1)
         call = self.calls[0]
         self.assertEqual(call.objects, (models.Occupation, "Occupation:1", "user"))
-        self.assertIn("occupation.user", "".join(call.frame[4]))
+        self.assertIn("occupation.user", call.frame.snippet)
 
     def test_one_to_one_select(self):
         occupation = models.Occupation.objects.select_related("user").first()
@@ -42,7 +42,7 @@ class TestOneToOne(LazyLoadCallsMixin, ObjectsMixin, TestCase):
         self.assertEqual(len(self.calls), 1)
         call = self.calls[0]
         self.assertEqual(call.objects, (models.User, "User:1", "occupation"))
-        self.assertIn("user.occupation", "".join(call.frame[4]))
+        self.assertIn("user.occupation", call.frame.snippet)
 
 
 class TestManyToOne(LazyLoadCallsMixin, ObjectsMixin, TestCase):
@@ -52,7 +52,7 @@ class TestManyToOne(LazyLoadCallsMixin, ObjectsMixin, TestCase):
         self.assertEqual(len(self.calls), 1)
         call = self.calls[0]
         self.assertEqual(call.objects, (models.Address, "Address:1", "user"))
-        self.assertIn("address.user", "".join(call.frame[4]))
+        self.assertIn("address.user", call.frame.snippet)
 
     def test_many_to_one_select(self):
         address = list(models.Address.objects.select_related("user").all())
@@ -70,7 +70,7 @@ class TestManyToOne(LazyLoadCallsMixin, ObjectsMixin, TestCase):
         self.assertEqual(len(self.calls), 1)
         call = self.calls[0]
         self.assertEqual(call.objects, (models.User, "User:1", "addresses"))
-        self.assertIn("user.addresses", "".join(call.frame[4]))
+        self.assertIn("user.addresses", call.frame.snippet)
 
     def test_many_to_one_reverse_no_related_name(self):
         user = models.User.objects.first()
@@ -78,7 +78,7 @@ class TestManyToOne(LazyLoadCallsMixin, ObjectsMixin, TestCase):
         self.assertEqual(len(self.calls), 1)
         call = self.calls[0]
         self.assertEqual(call.objects, (models.User, "User:1", "pet_set"))
-        self.assertIn("user.pet_set", "".join(call.frame[4]))
+        self.assertIn("user.pet_set", call.frame.snippet)
 
 
 class TestManyToMany(LazyLoadCallsMixin, ObjectsMixin, TestCase):
@@ -88,7 +88,7 @@ class TestManyToMany(LazyLoadCallsMixin, ObjectsMixin, TestCase):
         self.assertEqual(len(self.calls), 1)
         call = self.calls[0]
         self.assertEqual(call.objects, (models.User, "User:1", "hobbies"))
-        self.assertIn("users[0].hobbies", "".join(call.frame[4]))
+        self.assertIn("users[0].hobbies", call.frame.snippet)
 
     def test_many_to_many_prefetch(self):
         users = models.User.objects.all().prefetch_related("hobbies")
@@ -101,7 +101,7 @@ class TestManyToMany(LazyLoadCallsMixin, ObjectsMixin, TestCase):
         self.assertEqual(len(self.calls), 1)
         call = self.calls[0]
         self.assertEqual(call.objects, (models.Hobby, "Hobby:1", "users"))
-        self.assertIn("hobbies[0].users", "".join(call.frame[4]))
+        self.assertIn("hobbies[0].users", call.frame.snippet)
 
     def test_many_to_many_reverse_prefetch(self):
         hobbies = models.Hobby.objects.all().prefetch_related("users")
@@ -260,7 +260,7 @@ class TestIntegrationReverseM2M(LazyLoadCallsMixin, ObjectsMixin, TestCase):
         self.assertEqual(len(self.calls), 1)
         call = self.calls[0]
         self.assertEqual(call.objects, (models.Pet, "Pet:1", "allergy_set"))
-        self.assertIn("pet.allergy_set", "".join(call.frame[4]))
+        self.assertIn("pet.allergy_set", call.frame.snippet)
 
 
 class TestValues(LazyListenerMixin, ObjectsMixin, TestCase):

@@ -7,12 +7,10 @@ from . import models
 
 Call = collections.namedtuple("Call", ["objects", "frame"])
 
-PATTERNS = [
-    "site-packages",
-    "nplusone_django/core",
-    "nplusone_django/django_",
-    "/testapp/testing.py",
-]
+# The default exclude patterns in stack.get_user_frame() already cover
+# nplusone_django, django, site-packages, and unittest. We just need to add
+# this helper file so the subscriber frame doesn't shadow the user test frame.
+TEST_EXCLUDE_FRAMES = ["*/testapp/testing.py"]
 
 
 class LazyLoadCallsMixin:
@@ -32,7 +30,7 @@ class LazyLoadCallsMixin:
             self.calls.append(
                 Call(
                     parser(args, kwargs, context),
-                    stack.get_caller(patterns=PATTERNS),
+                    stack.get_user_frame(exclude_frames=TEST_EXCLUDE_FRAMES),
                 )
             )
 

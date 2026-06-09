@@ -69,6 +69,30 @@ jobs:
       - name: Override Django version (${{ matrix.django }})
         run: uv pip install --reinstall "django==${{ matrix.django }}"
 
-      - name: Run tests
+      - name: Run tests (sequential, vanilla runner)
         working-directory: tests/testapp
         run: uv run --project ${{ github.workspace }} python manage.py test testapp
+
+      - name: Run tests (parallel, vanilla runner)
+        working-directory: tests/testapp
+        run: uv run --project ${{ github.workspace }} python manage.py test testapp --parallel 4
+
+      - name: Run tests (sequential, NPlusOneTestRunner)
+        working-directory: tests/testapp
+        env:
+          NPLUSONE_ENABLED: "1"
+          NPLUSONE_OUTPUT_DIR: ${{ github.workspace }}/_nplusone_report_seq
+        run: |
+          uv run --project ${{ github.workspace }} python manage.py test testapp
+          test -s "${NPLUSONE_OUTPUT_DIR}/nplusone-report.json"
+          test -s "${NPLUSONE_OUTPUT_DIR}/nplusone-report.md"
+
+      - name: Run tests (parallel, NPlusOneTestRunner)
+        working-directory: tests/testapp
+        env:
+          NPLUSONE_ENABLED: "1"
+          NPLUSONE_OUTPUT_DIR: ${{ github.workspace }}/_nplusone_report_par
+        run: |
+          uv run --project ${{ github.workspace }} python manage.py test testapp --parallel 4
+          test -s "${NPLUSONE_OUTPUT_DIR}/nplusone-report.json"
+          test -s "${NPLUSONE_OUTPUT_DIR}/nplusone-report.md"

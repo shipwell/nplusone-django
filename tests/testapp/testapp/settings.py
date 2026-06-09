@@ -112,3 +112,10 @@ STATIC_URL = "/static/"
 
 NPLUSONE_LOGGER = logging.getLogger("nplusone")
 NPLUSONE_LOG_LEVEL = logging.DEBUG
+
+# Env-gated wiring of the custom TEST_RUNNER. Mirrors the integration pattern
+# documented for backend-core (§9.2) so we can exercise the runner end-to-end
+# from this repo: `NPLUSONE_ENABLED=1 ./manage.py test testapp`.
+if os.environ.get("NPLUSONE_ENABLED") == "1":
+    TEST_RUNNER = "nplusone_django.runner.NPlusOneTestRunner"
+    NPLUSONE_OUTPUT_DIR = os.environ.get("NPLUSONE_OUTPUT_DIR", BASE_DIR)

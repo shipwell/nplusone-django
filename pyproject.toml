@@ -32,6 +32,7 @@ classifiers = [
 dependencies = [
     "blinker>=1.3",
     "Django>=4.2,<5.2",
+    "PyYAML>=6.0",
 ]
 
 [dependency-groups]
@@ -41,6 +42,9 @@ dependencies = [
 dev = [
     "ruff>=0.6",
     "coverage>=7",
+    # tblib makes exception tracebacks picklable across processes — Django's
+    # --parallel mode needs this for clean error reporting from workers.
+    "tblib>=3.0",
 ]
 
 [project.urls]
