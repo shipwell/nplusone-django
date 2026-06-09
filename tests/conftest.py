@@ -9,8 +9,8 @@ from nplusone.core import listeners
 
 Call = collections.namedtuple('Call', ['objects', 'frame'])
 PATTERNS = [
-    'site-packages', 'py.test',
-    'nplusone/core', 'nplusone/ext', 'nplusone/tests/conftest',
+    'site-packages', 'py.test', '_pytest',
+    'nplusone/core', 'nplusone/ext', '/tests/conftest',
 ]
 
 
