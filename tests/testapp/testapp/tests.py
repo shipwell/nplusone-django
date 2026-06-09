@@ -1,12 +1,12 @@
-import unittest
 from unittest import mock
 
 from django.conf import settings
+from django.db.models import query
 from django.http.request import HttpRequest
 from django.http.response import HttpResponse
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from nplusone_django import NPlusOneMiddleware
+from nplusone_django import NPlusOneMiddleware, django_patch
 from nplusone_django.django_patch import setup_state
 
 from . import models
@@ -269,13 +269,28 @@ class TestValues(LazyListenerMixin, ObjectsMixin, TestCase):
 
 
 class TestMiddleware(SimpleTestCase):
-    @unittest.expectedFailure
     def test_middleware_no_process_request(self):
-        # Django 5.x requires `MiddlewareMixin.__init__(get_response)`; the
-        # existing middleware constructor doesn't pass one through. Phase 2
-        # step 2 fixes the `__init__` signature, at which point this decorator
-        # should be removed.
-        middleware = NPlusOneMiddleware()
+        middleware = NPlusOneMiddleware(lambda request: HttpResponse())
         req, resp = HttpRequest(), HttpResponse()
         processed = middleware.process_response(req, resp)
         self.assertIs(processed, resp)
+
+
+class TestIdempotency(SimpleTestCase):
+    """D11: monkey-patches install exactly once. Importing django_patch at
+    module load applies them; re-invoking _install() must be a no-op."""
+
+    def test_install_is_idempotent(self):
+        # _install() was already called at import time. _PATCHED reflects that.
+        self.assertTrue(django_patch._PATCHED)
+
+        fetch_all_before = query.QuerySet._fetch_all
+        getitem_before = query.QuerySet.__getitem__
+        populator_init_before = query.RelatedPopulator.__init__
+
+        django_patch._install()
+
+        # Patched attributes are unchanged — no double-wrapping.
+        self.assertIs(query.QuerySet._fetch_all, fetch_all_before)
+        self.assertIs(query.QuerySet.__getitem__, getitem_before)
+        self.assertIs(query.RelatedPopulator.__init__, populator_init_before)

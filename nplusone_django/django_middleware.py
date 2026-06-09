@@ -23,8 +23,8 @@ class DjangoRule(listeners.Rule):
 
 
 class NPlusOneMiddleware(MiddlewareMixin):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, get_response):
+        super().__init__(get_response)
         self.listeners = weakref.WeakKeyDictionary()
 
     def load_config(self):

@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,11 +23,51 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: Lint (ruff check)
+      - name: Ruff lint
         run: uv run ruff check .
 
-      - name: Format check (ruff format)
+      - name: Ruff format check
         run: uv run ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Edges per Django: oldest + newest officially supported Python.
+        include:
+          - django: "4.2.*"
+            python: "3.10"
+          - django: "4.2.*"
+            python: "3.12"
+          - django: "5.0.*"
+            python: "3.10"
+          - django: "5.0.*"
+            python: "3.12"
+          - django: "5.1.*"
+            python: "3.10"
+          - django: "5.1.*"
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Set up Python ${{ matrix.python }}
+        run: uv python install ${{ matrix.python }}
+
+      - name: Install dependencies (lockfile)
+        # Use the lockfile for everything except Django, which the next step
+        # pins to the matrix version. `--python` forces uv to build the venv
+        # against the matrix Python rather than the lockfile's pinned version.
+        run: uv sync --frozen --python ${{ matrix.python }}
+
+      - name: Override Django version (${{ matrix.django }})
+        run: uv pip install --reinstall "django==${{ matrix.django }}"
 
       - name: Run tests
         working-directory: tests/testapp
