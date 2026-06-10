@@ -294,3 +294,29 @@ class TestIdempotency(SimpleTestCase):
         self.assertIs(query.QuerySet._fetch_all, fetch_all_before)
         self.assertIs(query.QuerySet.__getitem__, getitem_before)
         self.assertIs(query.RelatedPopulator.__init__, populator_init_before)
+
+
+class TestPickleSafety(TestCase):
+    """Querysets must round-trip through pickle even when signalify_queryset
+    has decorated their _clone / _fetch_all. django-rq pickles querysets for
+    delayed jobs; before the QuerySet.__getstate__ patch, those decorations
+    raised PicklingError in the worker."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = models.User.objects.create()
+        models.Occupation.objects.create(user=cls.user)
+
+    def test_descriptor_queryset_roundtrips(self):
+        import pickle
+
+        # `user.occupation` and `user.addresses` are descriptor-derived —
+        # exactly the querysets that signalify_queryset decorates.
+        qs = models.User.objects.first().addresses.all()
+        self.assertTrue(hasattr(qs, "_context"))  # signalify_queryset attached it.
+
+        dumped = pickle.dumps(qs)  # would PicklingError without the __getstate__ patch.
+        restored = pickle.loads(dumped)
+        # Restored queryset still evaluates. (No assertion on content — just
+        # that the round-trip and subsequent SQL execution don't crash.)
+        list(restored)

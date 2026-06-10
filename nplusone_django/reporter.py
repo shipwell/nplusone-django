@@ -24,7 +24,6 @@ from pathlib import Path
 from nplusone_django.core import stack
 from nplusone_django.ignore import Ignore
 
-
 SCHEMA_VERSION = 1
 REPORT_JSON_NAME = "nplusone-report.json"
 REPORT_MD_NAME = "nplusone-report.md"

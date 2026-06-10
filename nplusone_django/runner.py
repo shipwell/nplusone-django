@@ -27,7 +27,6 @@ from nplusone_django import django_patch  # noqa: F401 — install ORM patches
 from nplusone_django.reporter import Reporter
 from nplusone_django.result import build_result_class
 
-
 # Dynamic result classes — created at import time so workers re-evaluate the
 # module and end up with their own equivalent class objects.
 _NPlusOneTextResult = build_result_class(unittest.TextTestResult)

@@ -13,7 +13,6 @@ from pathlib import Path
 
 import yaml
 
-
 # Matcher fields, in the order they're applied. ``function`` uses exact-equal;
 # the rest are fnmatch globs (per §6.5).
 _MATCHER_FIELDS = ("model", "field", "file", "function", "test_id_pattern")

@@ -15,7 +15,6 @@ import inspect
 import linecache
 from dataclasses import dataclass
 
-
 SETUP_FUNCTION_NAMES = frozenset(
     {
         "setUp",

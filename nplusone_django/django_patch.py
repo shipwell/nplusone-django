@@ -379,5 +379,30 @@ def _install():
 
     query.QuerySet.__getitem__ = getitem_queryset
 
+    # Pickle-safety patch for QuerySet.
+    #
+    # signalify_queryset assigns per-instance closures to `queryset._clone` and
+    # `queryset._fetch_all`. Closures (and class-based callables that close
+    # back over the queryset) aren't picklable, which breaks any consumer
+    # that pickles querysets — most notably django-rq's `queue.enqueue(...)`
+    # when a queryset is among the job args.
+    #
+    # The fix strips our per-instance additions from the pickle state. The
+    # unpickled queryset falls back to the class-level _fetch_all (still
+    # patched via this module — emits load/ignore_load) and the unpatched
+    # class-level _clone. lazy_load signals stop firing on the deserialized
+    # queryset; that's the right behavior — workers aren't the target of
+    # N+1 detection, only the test process is.
+    original_qs_getstate = query.QuerySet.__getstate__
+
+    def queryset_getstate(self):
+        state = original_qs_getstate(self)
+        state.pop("_clone", None)
+        state.pop("_fetch_all", None)
+        state.pop("_context", None)
+        return state
+
+    query.QuerySet.__getstate__ = queryset_getstate
+
 
 _install()
